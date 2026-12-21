@@ -1,4 +1,5 @@
-numpy>=1.26
+# <2.5: numba-cuda 0.30 odwołuje się do np.row_stack, usuniętego w numpy 2.5
+numpy>=1.26,<2.5
 numba>=0.61
 # numba.cuda rozwijane przez NVIDIA; extra [cu12] dociąga NVVM/runtime CUDA 12 z PyPI,
 # więc na klastrze nie trzeba ładować modułu CUDA (wystarczy sterownik).
