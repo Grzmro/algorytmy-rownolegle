@@ -103,7 +103,8 @@ class EntityColors:
             return (2, label, 0, 0)
 
         # CPU ma stały slot 3 (turkus); silniki GPU dostają kolejne wolne sloty
-        ordered = [lab for lab in sorted(set(labels), key=key) if lab != "cpu"]
+        # gracz losowy jest tylko przeciwnikiem (nigdy nie jest rysowany jako seria)
+        ordered = [lab for lab in sorted(set(labels), key=key) if lab not in ("cpu", "random")]
         free = [c for i, c in enumerate(SLOTS) if i != 2]
         self.map = {lab: free[i % len(free)] for i, lab in enumerate(ordered)}
         self.map["cpu"] = SLOTS[2]
@@ -116,7 +117,8 @@ def log2_ticks(ax, values):
     values = sorted(set(int(v) for v in values))
     ax.set_xscale("log", base=2)
     ax.set_xticks(values)
-    ax.set_xticklabels([str(v) for v in values])
+    # 1024 -> "1k", 2048 -> "2k": pełne liczby zlewały się na osi logarytmicznej
+    ax.set_xticklabels([f"{v // 1024}k" if v >= 1024 and v % 1024 == 0 else str(v) for v in values])
     ax.minorticks_off()
 
 
@@ -300,7 +302,7 @@ def plot_simulations(rows, out_dir, colors):
     ax.set_xlabel("liczba symulacji na wyszukiwanie N")
     ax.set_ylabel("czas wyszukiwania [ms]")
     ax.set_title("Czas przy stałej liczbie symulacji")
-    ax.legend(fontsize=8)
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
     save(fig, out_dir, "simulations_time.png")
 
     if "cpu" not in engines:
@@ -321,7 +323,7 @@ def plot_simulations(rows, out_dir, colors):
     ax.set_xlabel("liczba symulacji na wyszukiwanie N")
     ax.set_ylabel("przyspieszenie (sym./s GPU / sym./s CPU)")
     ax.set_title("Przyspieszenie GPU względem sekwencyjnego CPU")
-    ax.legend(fontsize=8)
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
     save(fig, out_dir, "simulations_speedup.png")
 
 
@@ -333,14 +335,27 @@ def plot_matches(rows, out_dir, colors):
         xlabel = "limit czasu na ruch [s]" if budget_type == "time" else "symulacje na ruch"
         pairs = sorted({(r["player_a"], r["player_b"]) for r in sub})
 
+        # serie o tym samym budżecie lekko rozsunięte w poziomie, żeby przedziały się nie zasłaniały
+        at_x = defaultdict(list)
+        for a, b in pairs:
+            for r in sub:
+                if (r["player_a"], r["player_b"]) == (a, b) and (a, b) not in at_x[num(r["budget"])]:
+                    at_x[num(r["budget"])].append((a, b))
+
+        def dodge(x, pair):
+            k = len(at_x[x])
+            return x * 10 ** ((at_x[x].index(pair) - (k - 1) / 2) * 0.03)
+
         fig, ax = plt.subplots(figsize=(7, 4.4))
         for a, b in pairs:
             pts = sorted((num(r["budget"]), num(r["score_a"]), num(r["ci_low"]), num(r["ci_high"]),
                           int(r["games"])) for r in sub if (r["player_a"], r["player_b"]) == (a, b))
-            xs = np.array([p[0] for p in pts])
+            xs = np.array([dodge(p[0], (a, b)) for p in pts])
             ys = np.array([p[1] for p in pts])
             err = np.array([[p[1] - p[2] for p in pts], [p[3] - p[1] for p in pts]])
-            ax.errorbar(xs, ys, yerr=err, marker="o", capsize=4, color=colors(a),
+            # kolor = gracz A, kształt znacznika = przeciwnik
+            marker = "s" if b == "random" else "o"
+            ax.errorbar(xs, ys, yerr=err, marker=marker, capsize=4, color=colors(a),
                         label=f"{pretty(a)} vs {pretty(b)} (n = {pts[0][4]})")
         ax.axhline(0.5, color=AXIS, linewidth=1, linestyle="--")
         ax.set_xscale("log")
@@ -351,7 +366,7 @@ def plot_matches(rows, out_dir, colors):
         ax.set_xlabel(xlabel)
         ax.set_ylabel("wynik gracza A (wygrana = 1, remis = 0.5)")
         ax.set_title("Siła gry: wynik A z 95% przedziałem Wilsona")
-        ax.legend(fontsize=8, loc="lower right")
+        ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2 if len(pairs) > 3 else 1)
         save(fig, out_dir, f"matches_score_{budget_type}.png")
 
         if budget_type != "time":
@@ -390,8 +405,10 @@ def main():
     scaling = read_csv(src / "scaling.csv")
     sims = read_csv(src / "simulations.csv")
     matches = read_csv(src / "matches.csv")
-    labels = [r["engine"] for r in sims] + [r["player_a"] for r in matches] + [r["player_b"] for r in matches]
-    colors = EntityColors(labels)
+    # osobne przypisanie kolorów dla wykresów wydajności i meczów (rozłączne zestawy wykresów),
+    # żeby żadna z rodzin nie przekroczyła liczby slotów palety
+    colors = EntityColors([r["engine"] for r in sims])
+    match_colors = EntityColors([r["player_a"] for r in matches] + [r["player_b"] for r in matches])
     print(f"Wykresy -> {out_dir}")
     cpu_rows = [r for r in sims if r["engine"] == "cpu"]
     cpu_rate = None
@@ -402,7 +419,7 @@ def main():
                                   for r in cpu_rows if int(r["sims_target"]) == n_max]))
     plot_scaling(scaling, out_dir, cpu_rate, colors("cpu"))
     plot_simulations(sims, out_dir, colors)
-    plot_matches(matches, out_dir, colors)
+    plot_matches(matches, out_dir, match_colors)
 
 
 if __name__ == "__main__":
