@@ -187,14 +187,16 @@ dokładają wiersze).
 ## Klaster Ares (Slurm)
 
 1. Sklonuj repozytorium na Ares i zainstaluj środowisko (węzeł logowania). Wirtualne
-   środowisko trafia do `$SCRATCH/mcts-nc-venv`; inny moduł Pythona można ustawić przez
-   `PY_MODULE` (sprawdź `module avail python`):
+   środowisko trafia do `$SCRATCH/mcts-nc-venv`. Domyślny moduł to
+   `python/3.12.3-gcccore-13.3.0`, bo moduł `python` bez wersji to stary Python. Inny
+   moduł ustawisz przez `PY_MODULE` (lista: `module spider python`):
 
    ```bash
    bash slurm/setup_ares.sh
    ```
 
-2. Wyślij zadania z konta GPU grantu (`hpc-grants` pokazuje nazwę; konta GPU mają przyrostek `-gpu`):
+2. Wyślij zadania z konta GPU grantu (`hpc-grants` pokazuje nazwę; konta GPU mają przyrostek
+   `-gpu`, dla grantu przedmiotu: `plgar2026-gpu`):
 
    ```bash
    sbatch -A <grant>-gpu slurm/run_tests.sbatch

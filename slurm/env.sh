@@ -2,13 +2,14 @@
 # Użycie: source slurm/env.sh   (z katalogu głównego repozytorium)
 #
 # Zmienne, które można nadpisać przed wywołaniem:
-#   PY_MODULE  - moduł Pythona (sprawdź: module avail python), domyślnie "python"
+#   PY_MODULE  - moduł Pythona >= 3.10 (lista: module spider python),
+#                domyślnie python/3.12.3-gcccore-13.3.0 (moduł "python" bez wersji to stary Python)
 #   VENV_DIR   - katalog środowiska wirtualnego, domyślnie $SCRATCH/mcts-nc-venv
 #
 # Uwaga: modułu CUDA nie ładujemy - numba-cuda[cu12] ma własne biblioteki CUDA 12
 # z PyPI, a z węzła potrzebny jest tylko sterownik NVIDIA.
 
-PY_MODULE="${PY_MODULE:-python}"
+PY_MODULE="${PY_MODULE:-python/3.12.3-gcccore-13.3.0}"
 if [ -n "${SCRATCH:-}" ]; then
     VENV_DIR="${VENV_DIR:-$SCRATCH/mcts-nc-venv}"
 else
