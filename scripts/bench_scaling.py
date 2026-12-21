@@ -31,7 +31,7 @@ def main():
                     help="pomiń konfiguracje z B*T powyżej tej wartości")
     ap.add_argument("--time", type=float, default=0.3, help="limit czasu na wyszukiwanie [s]")
     ap.add_argument("--positions", type=int, default=3)
-    ap.add_argument("--mem-budget-mb", type=int, default=1024)
+    ap.add_argument("--mem-budget-mb", type=int, default=2048)
     ap.add_argument("--tag", default=None, help="podkatalog w results/")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()

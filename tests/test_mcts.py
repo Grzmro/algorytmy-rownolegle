@@ -111,6 +111,32 @@ def test_warp_selection_matches_thread_selection(variant, blocks, threads):
     assert np.array_equal(visits["thread"], visits["warp"])
 
 
+# Pozycja, w której kolumna 2 wygrywa w kilku ruchach: Selection szybko dochodzi do pozycji
+# końcowych (liczonych jako T symulacji bez rozgrywki), więc wspólne drzewo robi ponad 10^9
+# symulacji na sekundę. Przy licznikach int32 wizyty i score (podwojona nagroda) przepełniały
+# się po ok. 1 s: q najlepszego ruchu spadało do -1, a liczba symulacji przestawała rosnąć.
+OVERFLOW_POSITION = [3, 3, 2, 4, 4, 2, 5, 1, 1, 5, 0, 6, 6, 0, 2, 4]
+
+
+@requires_gpu
+def test_counters_do_not_overflow_on_long_search():
+    from mcts_nc.mcts_gpu import MCTSGPU
+
+    engine = MCTSGPU(variant="shared", n_blocks=512, threads=64, mem_budget_mb=256)
+    engine.warmup()
+    state = GameState.from_moves(OVERFLOW_POSITION)
+    short = engine.search(state.board, state.heights, state.player, time_limit=0.2)
+    long = engine.search(state.board, state.heights, state.player, time_limit=2.5)
+    for r in (short, long):
+        assert r.move == 2
+        # kolumna 2 wygrywa niemal każdą symulację (przy int32 po przepełnieniu q = -1)
+        assert r.q[2] > 0.9
+        assert r.visits.sum() == r.extra["root_visits"] == r.playouts
+        q = r.q[r.visits > 0]
+        assert np.all((q >= 0.0) & (q <= 1.0))
+    assert long.playouts > short.playouts
+
+
 @pytest.mark.slow
 def test_kernels_under_cuda_simulator():
     """Kernele GPU dają poprawny rachunek wizyt również w symulatorze CUDA (bez GPU).

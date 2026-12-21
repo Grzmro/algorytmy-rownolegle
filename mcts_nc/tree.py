@@ -1,16 +1,17 @@
 """Płaskie drzewo MCTS i wspólne kroki algorytmu (Selection, Expansion, Backpropagation).
 
-Drzewo to trzy tablice indeksowane numerem węzła (12 B na węzeł):
+Drzewo to trzy tablice indeksowane numerem węzła (20 B na węzeł):
 
-* ``first_child[n]`` -- indeks pierwszego dziecka albo -1 (węzeł nierozwinięty).
+* ``first_child[n]`` (int32) -- indeks pierwszego dziecka albo -1 (węzeł nierozwinięty).
   Dzieci węzła zajmują ciągły blok ``first_child[n] .. first_child[n] + k - 1``,
   po jednym dla każdego legalnego ruchu, w kolejności rosnących kolumn.
   Ruch prowadzący do ``i``-tego dziecka to więc ``i``-ta legalna kolumna
   w stanie węzła -- nie trzeba go zapisywać.
-* ``visits[n]``      -- liczba symulacji (playoutów) przechodzących przez węzeł.
-* ``score[n]``       -- podwojona suma nagród z perspektywy gracza, który
+* ``visits[n]`` (int64) -- liczba symulacji (playoutów) przechodzących przez węzeł.
+* ``score[n]`` (int64) -- podwojona suma nagród z perspektywy gracza, który
   wykonał ruch prowadzący do węzła (wygrana = 2, remis = 1, porażka = 0);
   liczby całkowite są dokładne i dają się dodawać atomowo na GPU.
+  64 bity są konieczne: na V100 wspólne drzewo przekracza 2^31 symulacji na ruch.
 
 Węzeł 0 to korzeń. Stan planszy w węźle nie jest przechowywany: Selection
 odtwarza go, wykonując ruchy od korzenia na roboczej kopii planszy, a ścieżkę

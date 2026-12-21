@@ -88,8 +88,9 @@ class MCTSCPU:
         self.chunk_time = float(chunk_time)
 
         self.first_child = np.full(self.capacity, -1, dtype=np.int32)
-        self.visits = np.zeros(self.capacity, dtype=np.int32)
-        self.score = np.zeros(self.capacity, dtype=np.int32)
+        # te same typy co na GPU (int64: bez przepełnienia przy bardzo długich wyszukiwaniach)
+        self.visits = np.zeros(self.capacity, dtype=np.int64)
+        self.score = np.zeros(self.capacity, dtype=np.int64)
         self.n_nodes = np.zeros(1, dtype=np.int64)
         self._path = np.zeros(CELLS + 1, dtype=np.int32)
         self._board = np.zeros(CELLS, dtype=np.int8)

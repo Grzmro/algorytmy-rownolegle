@@ -49,7 +49,9 @@ SIMULATOR = os.environ.get("NUMBA_ENABLE_CUDASIM", "0") not in ("", "0")
 
 MAX_TPB = 1024           # maksymalna liczba wątków w bloku (rozmiar bufora redukcji)
 MAX_PATH = CELLS + 1     # korzeń + maksymalnie 42 ruchy
-BYTES_PER_NODE = 12      # first_child + visits + score (3 x int32)
+# visits i score są 64-bitowe: wspólne drzewo na V100 przekracza 2^31 symulacji na ruch
+# już przy ~1 s (score to podwojona nagroda, więc przepełniał się jeszcze wcześniej)
+BYTES_PER_NODE = 20      # first_child (int32) + visits (int64) + score (int64)
 
 _device = cuda.jit(device=True)
 GG = build_game(_device, xoroshiro128p_uniform_float32)
@@ -551,7 +553,7 @@ class MCTSGPU:
     """MCTS na GPU; ``variant`` = ``"block"`` (root+leaf) albo ``"shared"`` (tree+leaf)."""
 
     def __init__(self, variant="block", n_blocks=128, threads=64, c_explore=DEFAULT_C,
-                 max_nodes=None, mem_budget_mb=1024, seed=0, launch_time=0.02, selection="warp"):
+                 max_nodes=None, mem_budget_mb=2048, seed=0, launch_time=0.02, selection="warp"):
         if variant not in ("block", "shared"):
             raise ValueError("variant musi być 'block' albo 'shared'")
         if selection not in ("warp", "thread"):
@@ -583,13 +585,13 @@ class MCTSGPU:
             raise ValueError("za mało pamięci na drzewo - zwiększ mem_budget_mb")
 
         self.first_child = cuda.device_array(shape, dtype=np.int32)
-        self.visits = cuda.device_array(shape, dtype=np.int32)
-        self.score = cuda.device_array(shape, dtype=np.int32)
+        self.visits = cuda.device_array(shape, dtype=np.int64)
+        self.score = cuda.device_array(shape, dtype=np.int64)
         self.rng_states = create_xoroshiro128p_states(self.n_blocks * self.threads, seed=self.seed)
         self.d_board = cuda.device_array(CELLS, dtype=np.int8)
         self.d_heights = cuda.device_array(COLS, dtype=np.int8)
-        self.d_out_v = cuda.device_array((n_out, COLS + 1), dtype=np.int32)
-        self.d_out_s = cuda.device_array((n_out, COLS + 1), dtype=np.int32)
+        self.d_out_v = cuda.device_array((n_out, COLS + 1), dtype=np.int64)
+        self.d_out_s = cuda.device_array((n_out, COLS + 1), dtype=np.int64)
         self._used = self.capacity  # przy pierwszym resecie zerujemy całe drzewo ("shared")
         self._reset()
 

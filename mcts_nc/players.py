@@ -99,7 +99,8 @@ class MatchStats:
         denom = 1 + z * z / n
         centre = (p + z * z / (2 * n)) / denom
         half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
-        return centre - half, centre + half
+        # przycięcie do [0, 1] (błąd zaokrągleń przy p = 0 lub 1 dawał "-0.000")
+        return max(0.0, centre - half), min(1.0, centre + half)
 
     def __str__(self):
         lo, hi = self.wilson()

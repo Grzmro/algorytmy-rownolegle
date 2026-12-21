@@ -19,7 +19,7 @@ from mcts_nc import DEFAULT_C, GameState, MCTSCPU  # noqa: E402
 RESULTS = ROOT / "results"
 
 
-def parse_engine(spec, seed=0, c_explore=DEFAULT_C, mem_budget_mb=1024):
+def parse_engine(spec, seed=0, c_explore=DEFAULT_C, mem_budget_mb=2048):
     """Tworzy silnik z opisu tekstowego.
 
     * ``cpu``                   -- sekwencyjny MCTS na CPU,
@@ -62,13 +62,25 @@ def test_positions(n, seed=2024, min_moves=4, max_moves=16):
     return positions
 
 
+def _cpu_model():
+    """Model procesora: na Linuksie z /proc/cpuinfo (platform.processor() daje tam tylko "x86_64")."""
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
+
+
 def environment_info():
     info = {
         "timestamp": _dt.datetime.now().isoformat(timespec="seconds"),
         # nazwa węzła tylko na klastrze (lokalnie nie zapisujemy nazwy komputera)
         "host": platform.node() if os.environ.get("SLURM_JOB_ID") else "",
         "python": platform.python_version(),
-        "cpu": platform.processor() or platform.machine(),
+        "cpu": _cpu_model(),
         "slurm_job": os.environ.get("SLURM_JOB_ID", ""),
     }
     try:

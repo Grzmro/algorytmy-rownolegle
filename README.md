@@ -99,9 +99,10 @@ funkcjami Pythona kompilowanymi przez fabrykę `build_game(jit, uniform)` raz pr
 
 ### Płaskie drzewo
 
-Drzewo to trzy tablice `int32` (12 B na węzeł): `first_child`, `visits` i `score`
-(podwojona suma nagród: wygrana = 2, remis = 1, liczby całkowite są dokładne i dają się
-dodawać atomowo). Dzieci węzła zajmują ciągły blok, po jednym dla każdego legalnego ruchu,
+Drzewo to trzy tablice (20 B na węzeł): `first_child` (`int32`), `visits` i `score` (`int64`;
+`score` to podwojona suma nagród: wygrana = 2, remis = 1, liczby całkowite są dokładne i dają się
+dodawać atomowo). Liczniki muszą być 64-bitowe, bo wspólne drzewo na V100 przekracza
+2³¹ symulacji na ruch już przy limicie ok. 1 s (zob. [błąd przepełnienia](#przepełnienie-liczników-int32)). Dzieci węzła zajmują ciągły blok, po jednym dla każdego legalnego ruchu,
 w kolejności kolumn, więc ruch prowadzący do dziecka wynika z jego pozycji i nie jest zapisywany.
 Stanu planszy w węzłach nie ma: Selection odtwarza go, wykonując ruchy od korzenia,
 a ścieżkę zapisuje w buforze, po którym idzie Backpropagation.
@@ -245,6 +246,22 @@ wahają się między przebiegami o kilkadziesiąt procent. Miarodajne będą pom
   liczby symulacji. Przy 12 partiach przedziały są szerokie, dlatego seria na Ares ma po 40 partii.
 * **Równa liczba symulacji (3000 na ruch):** GPU 1×1 gra z CPU na równi (57% i 44%, 95% CI
   obejmuje 50%), co potwierdza poprawność implementacji GPU.
+
+### Przepełnienie liczników int32
+
+Pierwsza seria meczów na V100 (`results/ares_plgrid-gpu-v100_22052528/`) wykazała błąd:
+wspólne drzewo `shared` 512×64 wygrywało z CPU 88% punktów przy 0,1 s na ruch, ale tylko 24%
+przy 1,0 s. Przy 1,0 s GPU robiło średnio 1,18 mld symulacji na ruch, a liczniki `visits`
+i `score` były typu `int32`. `score` przechowuje podwojoną nagrodę, więc w najczęściej
+odwiedzanym dziecku korzenia przekraczał 2³¹ ≈ 2,15 mld i przekręcał się na wartości ujemne:
+q najlepszego ruchu spadało do −1 i silnik wybierał złe ruchy. Wariantu `block` to nie
+dotyczyło, bo każde z 256 drzew dostawało tylko ok. 4,6 mln symulacji.
+
+Poprawka: `visits` i `score` są teraz typu `int64` (20 B na węzeł zamiast 12 B), a domyślny
+budżet pamięci drzewa wzrósł z 1 do 2 GB. Test `test_counters_do_not_overflow_on_long_search`
+odtwarza błąd: w pozycji, w której GPU robi ponad 10⁹ symulacji/s, stara wersja po 2,5 s
+zwraca q = −1, a poprawiona q ≈ 1. Pomiary przepustowości (`…_22052527`) i mecze lokalne
+mieściły się poniżej progu przepełnienia, ale zostały powtórzone już na poprawionym kodzie.
 
 ## Realizacja planu
 
