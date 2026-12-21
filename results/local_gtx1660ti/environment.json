@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-12-21T06:38:49",
+  "host": "",
+  "python": "3.12.7",
+  "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+  "slurm_job": "",
+  "numba": "0.64.0",
+  "gpu": "NVIDIA GeForce GTX 1660 Ti",
+  "gpu_cc": "7.5",
+  "gpu_sms": 24,
+  "script": "bench_matches",
+  "args": {
+    "a": "gpu:shared:512x64",
+    "b": "cpu",
+    "time_limits": [
+      0.1,
+      0.5,
+      1.0
+    ],
+    "sims": null,
+    "games": 10,
+    "openings": 5,
+    "tag": "local_gtx1660ti",
+    "seed": 0
+  }
+}

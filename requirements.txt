@@ -1,0 +1,8 @@
+numpy>=1.26
+numba>=0.61
+# numba.cuda rozwijane przez NVIDIA; extra [cu12] dociąga NVVM/runtime CUDA 12 z PyPI,
+# więc na klastrze nie trzeba ładować modułu CUDA (wystarczy sterownik).
+# CUDA 12 (nie 13!) - CUDA 13 nie obsługuje już Volty (Tesla V100, CC 7.0).
+numba-cuda[cu12]>=0.20
+matplotlib>=3.8
+pytest>=8
